@@ -1,0 +1,61 @@
+﻿[dotenv@17.3.1] injecting env (18) from .env -- tip: ­ƒøí´©Å auth for agents: https://vestauth.com
+node : E:\genxx\backend
+\routes\auth.js:9
+At line:1 char:1
++ node server.js 2>&1 
+| Out-File -Encoding 
+utf8 error.log
++ ~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo     
+         : NotSpecifi  
+  ed: (E:\genxx\back   
+ end\routes\auth.js    
+:9:String) [], Rem    
+oteException
+    + FullyQualifiedEr 
+   rorId : NativeComm  
+  andError
+ 
+const transporter = nod
+emailer.createTransport
+er({
+                       
+        ^
+
+TypeError: nodemailer.c
+reateTransporter is 
+not a function
+    at 
+Object.<anonymous> (E:\
+genxx\backend\routes\au
+th.js:9:32)
+    at Module._compile 
+(node:internal/modules/
+cjs/loader:1829:14)
+    at Object..js (node
+:internal/modules/cjs/l
+oader:1969:10)
+    at Module.load (nod
+e:internal/modules/cjs/
+loader:1552:32)
+    at Module._load (no
+de:internal/modules/cjs
+/loader:1354:12)
+    at wrapModuleLoad (
+node:internal/modules/c
+js/loader:255:19)
+    at Module.require (
+node:internal/modules/c
+js/loader:1575:12)
+    at require (node:in
+ternal/modules/helpers:
+191:16)
+    at 
+Object.<anonymous> (E:\
+genxx\backend\server.js
+:9:20)
+    at Module._compile 
+(node:internal/modules/
+cjs/loader:1829:14)
+
+Node.js v25.8.1

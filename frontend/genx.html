@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GENX — AI Wallet of the Future</title>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;500;700&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --neon-blue: #00f3ff;
+            --neon-purple: #bc13fe;
+            --glass-bg: rgba(16, 16, 24, 0.65);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-main: #ffffff;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Rajdhani', sans-serif; background: #000; color: var(--text-main); overflow: hidden; height: 100vh; width: 100vw; }
+
+        /* --- 3D Canvas --- */
+        #canvas-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+
+        /* --- Intro Overlay --- */
+        #intro-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 50; transition: opacity 1.5s ease-out, visibility 1.5s; }
+        .intro-text { font-family: 'Orbitron', sans-serif; font-weight: 700; display: inline-block; font-size: clamp(1.5rem, 4vw, 3rem); text-align: center; letter-spacing: 2px; opacity: 0; transform: translateY(20px); margin-bottom: 1rem; text-shadow: 0 0 20px rgba(0, 243, 255, 0.5); background: linear-gradient(90deg, #fff, var(--neon-blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; color: transparent; }
+
+        /* --- Dashboard Wrapper (No longer hidden by default) --- */
+        #dashboard { position: relative; z-index: 5; width: 100%; height: 100%; display: flex; opacity: 0; visibility: hidden; transition: opacity 1.5s ease-in 0.5s; }
+
+        /* --- Sidebar Navigation --- */
+        .sidebar { position: fixed; left: 0; top: 0; width: 250px; height: 100%; background: var(--glass-bg); backdrop-filter: blur(12px); border-right: 1px solid var(--glass-border); display: flex; flex-direction: column; padding: 2rem 1rem; z-index: 15; transform: translateX(-100%); transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+        .sidebar.visible { transform: translateX(0); }
+        .sidebar-logo { font-family: 'Orbitron', sans-serif; font-size: 2rem; color: var(--neon-blue); text-align: center; margin-bottom: 3rem; letter-spacing: 4px; text-shadow: 0 0 15px rgba(0,243,255,0.5); }
+        .nav-btn { background: transparent; border: none; color: rgba(255,255,255,0.6); padding: 1rem; font-size: 1.1rem; font-family: 'Rajdhani', sans-serif; font-weight: 600; text-align: left; cursor: pointer; border-radius: 12px; margin-bottom: 0.5rem; transition: all 0.3s; display: flex; align-items: center; gap: 10px; }
+        .nav-btn:hover, .nav-btn.active { background: rgba(0,243,255,0.1); color: white; box-shadow: inset 4px 0 0 var(--neon-blue); }
+
+        /* --- Main Content Area --- */
+        #main-content { margin-left: 0; transition: margin-left 0.5s; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; position: relative; }
+        
+        .panel { display: none; width: 450px; max-width: 90vw; animation: fadeIn 0.5s forwards; }
+        .panel.active { display: block; }
+
+        /* --- Glass Panels --- */
+        .glass-panel { background: var(--glass-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 24px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37); padding: 2.5rem 2rem; position: relative; overflow: hidden; animation: float 6s ease-in-out infinite; }
+        .glass-panel::before { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent); transition: 0.5s; animation: shimmer 3s infinite; }
+        .wallet-display { text-align: center; }
+
+        /* Typography & Components */
+        .balance-label { color: var(--neon-blue); font-size: 0.9rem; letter-spacing: 3px; margin-bottom: 0.5rem; text-transform: uppercase; }
+        .balance-amount { font-family: 'Orbitron', sans-serif; font-weight: 700; display: inline-block; font-size: 3rem; background: linear-gradient(180deg, #fff 0%, #a5a5a5 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; color: transparent; text-shadow: 0 0 30px rgba(188, 19, 254, 0.3); margin-bottom: 0.5rem; }
+        .ai-address { font-size: 0.85rem; color: rgba(255, 255, 255, 0.6); margin-top: 1rem; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .ai-badge { width: 8px; height: 8px; background: var(--neon-purple); border-radius: 50%; box-shadow: 0 0 10px var(--neon-purple); }
+
+        .action-btn { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); padding: 1rem; border-radius: 16px; color: white; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; justify-content: center; font-family: 'Rajdhani', sans-serif; font-weight: 600; letter-spacing: 1px; }
+        .action-btn:hover { background: rgba(0, 243, 255, 0.1); border-color: var(--neon-blue); box-shadow: 0 0 15px rgba(0, 243, 255, 0.2); transform: translateY(-2px); }
+        .input-styled { width: 100%; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 12px; border-radius: 12px; color: white; margin-bottom: 1rem; font-family: 'Rajdhani'; font-size: 1rem; }
+        .input-styled::placeholder { color: rgba(255,255,255,0.4); }
+
+        /* Auth Status (Top Right globally but we can put it in panel) */
+        .auth-status { display: flex; gap: 10px; justify-content: center; margin-bottom: 1.5rem; }
+        .auth-status .action-btn { padding: 0.5rem 1rem; font-size: 0.8rem; }
+
+        /* --- Auth Modal --- */
+        #auth-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.9); z-index: 60; justify-content: center; align-items: center; }
+        #auth-modal .glass-panel { width: 400px; animation: none; padding: 2rem; }
+        #auth-modal h3 { text-align: center; margin-bottom: 1.5rem; font-family: 'Orbitron', sans-serif; }
+        #auth-modal p { text-align: center; cursor: pointer; color: var(--neon-blue); margin-top: 1rem; }
+        #auth-modal .close-btn { color: rgba(255,255,255,0.5); cursor: pointer; text-align: center; margin-top: 1.5rem; display: block; }
+
+        /* --- Transfer Modal / Payment UI --- */
+        #transfer-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); z-index: 60; display: none; justify-content: center; align-items: center; }
+        .payment-modal { background: rgba(20, 20, 30, 0.95); border: 1px solid var(--neon-blue); border-radius: 30px; width: 380px; text-align: center; padding: 2.5rem; box-shadow: 0 20px 50px rgba(0,243,255,0.2); }
+        .pay-avatar { width: 70px; height: 70px; border-radius: 50%; background: linear-gradient(135deg, var(--neon-blue), var(--neon-purple)); margin: 0 auto 1rem; display: flex; align-items: center; justify-content: center; font-size: 2rem; font-family: 'Orbitron'; color: white; }
+        .pay-amount-input { background: transparent; border: none; font-size: 3.5rem; color: white; text-align: center; width: 100%; outline: none; font-family: 'Orbitron'; margin: 1rem 0; }
+        .success-tick { width: 80px; height: 80px; margin: 0 auto 1rem; border-radius: 50%; border: 4px solid #00ff88; display: flex; align-items: center; justify-content: center; font-size: 3rem; color: #00ff88; animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        
+        /* History & Admin Tables */
+        .history-list { max-height: 350px; overflow-y: auto; text-align: left; margin-top: 1rem; padding-right: 5px; }
+        .history-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .history-item.positive .amt { color: #00ff88; }
+        .history-item.negative .amt { color: #ff3366; }
+        .history-item .date { font-size: 0.75rem; color: rgba(255,255,255,0.5); }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+
+        /* --- Chat Box --- */
+        .chat-interface { position: fixed; bottom: 20px; right: 20px; width: 320px; z-index: 20; display: flex; flex-direction: column; gap: 10px; }
+        .chat-input-area { display: flex; background: var(--glass-bg); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 30px; padding: 5px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+        .chat-input { flex: 1; background: transparent; border: none; color: white; padding: 10px 20px; font-family: 'Rajdhani', sans-serif; font-size: 1rem; outline: none; }
+        .send-btn { width: 40px; height: 40px; border-radius: 50%; background: var(--neon-purple); border: none; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform 0.2s; box-shadow: 0 0 10px rgba(188, 19, 254, 0.4); }
+        .send-btn:active { transform: scale(0.9); }
+        
+        .chat-bubble { padding: 12px 16px; margin: 5px 0; border-radius: 18px; font-size: 0.85rem; max-width: 90%; word-break: break-word; }
+        .chat-bubble.user { background: rgba(0,243,255,0.2); margin-left: auto; color: var(--neon-blue); border-bottom-right-radius: 4px; }
+        .chat-bubble.system { background: rgba(188,19,254,0.2); margin-right: auto; color: var(--neon-purple); border-bottom-left-radius: 4px; border: 1px solid rgba(188,19,254,0.3); }
+
+        /* --- Animations --- */
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        @keyframes shimmer { 0% { left: -100%; } 100% { left: 100%; } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes popIn { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+    </style>
+</head>
+
+<body>
+    <!-- 3D Canvas -->
+    <div id="canvas-container"></div>
+
+    <!-- Intro Overlay -->
+    <div id="intro-overlay">
+        <div class="intro-text" id="text1">GENX is not just a wallet</div>
+        <div class="intro-text" id="text2">GENX is not just AI</div>
+        <div class="intro-text" id="text3">GENX is the future<br>of autonomous finance</div>
+    </div>
+
+    <!-- Dashboard System -->
+    <div id="dashboard">
+        <!-- Sidebar -->
+        <div id="sidebar" class="sidebar">
+            <div class="sidebar-logo">GENX</div>
+            <div id="user-nav">
+                <button class="nav-btn active" onclick="switchPanel('home')">🪐 Vault</button>
+                <button class="nav-btn" onclick="switchPanel('convert')">💸 Convert INR</button>
+                <button class="nav-btn" onclick="switchPanel('history'); fetchHistory()">📜 History</button>
+                <button class="nav-btn" onclick="switchPanel('contact')">📩 Contact Us</button>
+                <div style="margin-top:2rem;">
+                    <button class="nav-btn" onclick="logout()" style="color:#ff3366;">🚪 Logout</button>
+                </div>
+            </div>
+            <div id="admin-nav" style="display:none">
+                <button id="nav-btn-admin" class="nav-btn active" onclick="switchPanel('admin'); fetchAdminHistory()">🛡️ Global Ledger</button>
+                <div style="margin-top:2rem;">
+                    <button class="nav-btn" onclick="logout()" style="color:#ff3366;">🚪 Logout</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content area (holds all panels) -->
+        <div id="main-content">
+            
+            <!-- Panel: Home / Vault -->
+            <div id="panel-home" class="panel glass-panel active wallet-display">
+                <div class="auth-status" id="auth-status">
+                    <button id="loginBtn" class="action-btn" onclick="document.getElementById('auth-modal').style.display='flex'">Login</button>
+                    <button id="signupBtn" class="action-btn" onclick="showSignup(); document.getElementById('auth-modal').style.display='flex'">Signup</button>
+                </div>
+                <h2 style="font-family:'Orbitron'; margin-bottom:20px;">My Asset Vault</h2>
+                <div class="balance-label">Total Balance</div>
+                <div class="balance-amount" id="balance">0 GX</div>
+                <div class="ai-address">
+                    <div class="ai-badge"></div>
+                    <span id="ai-status">AI Agent Control Active • --</span>
+                </div>
+                <div id="wallet-address-display" style="margin-top:1.2rem; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:12px 16px; display:none;">
+                    <div style="font-size:0.7rem; color:rgba(255,255,255,0.4); letter-spacing:2px; text-transform:uppercase; margin-bottom:6px;">Wallet Address</div>
+                    <div style="display:flex; align-items:center; gap:8px; justify-content:center;">
+                        <span id="wallet-addr-text" style="font-family:'Orbitron'; font-size:0.75rem; color:var(--neon-blue); word-break:break-all;">--</span>
+                        <button onclick="copyWalletAddress()" style="background:rgba(0,243,255,0.15); border:1px solid rgba(0,243,255,0.3); border-radius:8px; color:var(--neon-blue); padding:4px 10px; cursor:pointer; font-size:0.7rem; font-family:'Rajdhani'; font-weight:600; transition:all 0.3s;" onmouseover="this.style.background='rgba(0,243,255,0.3)'" onmouseout="this.style.background='rgba(0,243,255,0.15)'">COPY</button>
+                    </div>
+                </div>
+                <div style="margin-top:2rem;">
+                    <button class="action-btn" style="width:100%; font-size:1.1rem" onclick="openTransferModal()">TRANSFER VIA GENX</button>
+                </div>
+            </div>
+
+            <!-- Panel: Convert -->
+            <div id="panel-convert" class="panel glass-panel wallet-display">
+                <h2 style="font-family:'Orbitron'; margin-bottom:20px;">Convert INR to GX</h2>
+                <p style="color:rgba(255,255,255,0.6);margin-bottom:1.5rem;">Live Exchange Rate: 100 INR = 1 GX</p>
+
+                <!-- Payment Info Box -->
+                <div style="background:rgba(0,243,255,0.05); border:1px solid rgba(0,243,255,0.2); border-radius:14px; padding:14px; margin-bottom:1.5rem; text-align:center;">
+                    <div style="font-size:0.7rem; color:rgba(255,255,255,0.4); letter-spacing:2px; text-transform:uppercase; margin-bottom:6px;">Send Payment To</div>
+                    <div style="font-family:'Orbitron'; font-size:1.3rem; color:var(--neon-blue); letter-spacing:2px;">9392797178</div>
+                    <div style="font-size:0.75rem; color:rgba(255,255,255,0.5); margin-top:4px;">GENX Official Payment Number</div>
+                </div>
+
+                <input type="number" id="inr-input" class="input-styled" placeholder="Enter INR Amount" oninput="updateGxPreview()">
+                <input type="password" id="account-password" class="input-styled" placeholder="Account Password">
+
+                <!-- Screenshot Upload -->
+                <div style="margin-top:0.5rem;">
+                    <label for="screenshot-upload" class="action-btn" style="width:100%; cursor:pointer; display:flex; justify-content:center; gap:8px;">
+                        📸 Upload Payment Screenshot
+                    </label>
+                    <input type="file" id="screenshot-upload" accept="image/*" style="display:none" onchange="previewScreenshot(this)">
+                    <div id="screenshot-preview" style="display:none; margin-top:10px; text-align:center;">
+                        <img id="screenshot-img" style="max-width:100%; max-height:180px; border-radius:12px; border:1px solid rgba(0,243,255,0.3);">
+                        <p style="color:#00ff88; font-size:0.75rem; margin-top:5px;">✓ Screenshot attached</p>
+                    </div>
+                </div>
+
+                <div class="balance-label" style="margin-top:1.5rem">You will receive</div>
+                <div class="balance-amount" id="gx-preview" style="font-size:2.5rem;">0 GX</div>
+                <button class="action-btn" style="width:100%; margin-top:1.5rem;" onclick="handleBuyGx()">REQUEST GX</button>
+            </div>
+
+            <!-- Panel: History -->
+            <div id="panel-history" class="panel glass-panel wallet-display">
+                <h2 style="font-family:'Orbitron'; margin-bottom:10px;">Transaction History</h2>
+                <div id="history-container" class="history-list">
+                    <p style="color:rgba(255,255,255,0.5);text-align:center;">Loading ledger...</p>
+                </div>
+            </div>
+
+            <!-- Panel: Contact -->
+            <div id="panel-contact" class="panel glass-panel wallet-display">
+                <h2 style="font-family:'Orbitron'; margin-bottom:20px;">Contact GENX HQ</h2>
+                <input type="text" id="contact-name" class="input-styled" placeholder="Your Name">
+                <input type="email" id="contact-email" class="input-styled" placeholder="Your Email">
+                <textarea id="contact-msg" class="input-styled" rows="4" placeholder="How can we help?"></textarea>
+                <button class="action-btn" style="width:100%;" onclick="submitContact()">SEND TRANSMISSION</button>
+            </div>
+
+            <!-- Panel: Admin -->
+            <div id="panel-admin" class="panel glass-panel wallet-display" style="width:550px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <h2 style="font-family:'Orbitron'; color: #ff3366; margin:0;">Admin Dashboard</h2>
+                    <button class="action-btn" onclick="logout()" style="background:#ff3366; color:white; border:none; padding:5px 15px; font-size:0.8rem;">🚪 Logout Admin</button>
+                </div>
+                
+                <!-- Admin Tabs -->
+                <div style="display:flex; gap:8px; margin-bottom:1rem;">
+                    <button class="action-btn admin-tab active" onclick="switchAdminTab('ledger')" style="flex:1; font-size:0.85rem; padding:0.6rem;">📜 Global Ledger</button>
+                    <button class="action-btn admin-tab" onclick="switchAdminTab('conversions')" style="flex:1; font-size:0.85rem; padding:0.6rem;">💸 INR→GX Requests</button>
+                </div>
+
+                <!-- Tab: Global Ledger -->
+                <div id="admin-tab-ledger" class="admin-tab-content">
+                    <div id="admin-history-container" class="history-list"></div>
+                </div>
+
+                <!-- Tab: Conversions -->
+                <div id="admin-tab-conversions" class="admin-tab-content" style="display:none;">
+                    <div id="admin-conversions-container" class="history-list" style="max-height:500px;"></div>
+                </div>
+            </div>
+
+            <!-- Screenshot Viewer Modal -->
+            <div id="screenshot-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); z-index:100; justify-content:center; align-items:center; cursor:pointer;" onclick="this.style.display='none'">
+                <img id="screenshot-modal-img" style="max-width:90%; max-height:90%; border-radius:16px; border:2px solid var(--neon-blue); box-shadow:0 0 40px rgba(0,243,255,0.3);">
+            </div>
+
+        </div> <!-- End main-content -->
+    </div> <!-- End Dashboard -->
+
+    <!-- Transfer Modal (Modern UI) -->
+    <div id="transfer-overlay">
+        <div class="payment-modal">
+            <div id="payment-input-mode">
+                <div class="pay-avatar" id="pay-avatar">G</div>
+                <h3 style="font-family:'Orbitron'; margin-bottom:10px;">Paying <span id="pay-to-name">...</span></h3>
+                <input type="text" id="pay-phone-input" class="input-styled" placeholder="Recipient Phone No." oninput="
+                    document.getElementById('pay-avatar').innerText = this.value ? this.value[0].toUpperCase() : 'G'; 
+                    document.getElementById('pay-to-name').innerText = this.value || '...';
+                ">
+                <div style="color:rgba(255,255,255,0.5);font-size:0.9rem;margin-bottom:5px;">Amount in GX</div>
+                <input type="number" id="pay-amount" class="pay-amount-input" placeholder="0">
+                <button class="action-btn" style="width:100%;margin-top:10px;" onclick="executeTransfer()">PAY SECURELY</button>
+                <p style="margin-top:20px;color:rgba(255,255,255,0.4);font-size:0.9rem;cursor:pointer" onclick="closeTransferModal()">Cancel</p>
+            </div>
+            <div id="payment-success-mode" style="display:none;">
+                <div class="success-tick">✓</div>
+                <h2 style="font-family:'Orbitron'; margin-bottom:10px;">Payment Successful</h2>
+                <p style="color:rgba(255,255,255,0.6);" id="success-msg">Verified on GENX Ledger</p>
+                <button class="action-btn" style="width:100%;margin-top:30px;" onclick="closeTransferModal()">DONE</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Auth Modal -->
+    <div id="auth-modal">
+        <div class="glass-panel">
+            <div id="login-form">
+                <h3>Login to GENX</h3>
+                <input id="login-id" class="input-styled" placeholder="Phone or Email">
+                <input id="login-pass" class="input-styled" type="password" placeholder="Password">
+                <button class="action-btn" onclick="handleLogin()" style="width:100%;margin-bottom:1rem;">Login</button>
+                <p onclick="showSignup()">Don't have an account? Create Wallet</p>
+            </div>
+            <div id="signup-form" style="display:none;">
+                <h3>Create GENX Wallet</h3>
+                <input id="name" class="input-styled" placeholder="Full Name">
+                <input id="phone" class="input-styled" placeholder="Phone Number">
+                <input id="email" class="input-styled" placeholder="Email">
+                <input id="pass" class="input-styled" type="password" placeholder="Password">
+                <input id="confirm-pass" class="input-styled" type="password" placeholder="Confirm Password">
+                <button class="action-btn" onclick="handleSignup()" style="width:100%;margin-bottom:1rem;">Create Wallet</button>
+                <p onclick="showLogin()">Already have an account? Login</p>
+            </div>
+            <div id="admin-login-form" style="display:none;">
+                <h3>GENX Admin Portal</h3>
+                <input id="admin-id" class="input-styled" placeholder="Admin Username">
+                <input id="admin-pass" class="input-styled" type="password" placeholder="Admin Code">
+                <button class="action-btn" onclick="handleAdminLogin()" style="width:100%;margin-bottom:1rem;">Authenticate as Admin</button>
+                <p onclick="showLogin()">Back to User Login</p>
+            </div>
+            <p id="admin-portal-link" onclick="showAdminLogin()" style="text-align:center; color:var(--neon-purple); margin-top:1.5rem; cursor:pointer; font-weight:bold; font-size:0.8rem;">Access Admin Portal</p>
+            <span class="close-btn" onclick="document.getElementById('auth-modal').style.display='none'">Cancel</span>
+        </div>
+    </div>
+
+    <!-- AI Chat -->
+    <div class="chat-interface">
+        <div id="chat-messages"></div>
+        <div class="chat-input-area">
+            <input type="text" class="chat-input" placeholder="Ask GENX AI..." id="userInput">
+            <button class="send-btn" onclick="sendMessage()">➤</button>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // --- 1. State ---
+        let token = localStorage.getItem('token');
+        let user = {};
+
+        // --- 2. Navigation & UI Logic ---
+        function switchPanel(panelId) {
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('panel-' + panelId).classList.add('active');
+            event.currentTarget.classList.add('active');
+        }
+
+        async function initApp() {
+            token = localStorage.getItem('token');
+            try { user = JSON.parse(localStorage.getItem('user')) || {}; } catch (e) { user = {}; }
+            
+            if (token) {
+                await updateBalance();
+                updateAuthUI();
+            } else {
+                updateAuthUI();
+            }
+
+            // Keyboard support for Chat
+            document.getElementById('userInput').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') sendMessage();
+            });
+
+            // Show sidebar and layout
+            document.getElementById('sidebar').classList.add('visible');
+            if (window.innerWidth > 768) {
+                document.getElementById('main-content').style.marginLeft = '250px';
+            }
+        }
+
+        // --- 3. Authentication ---
+        function updateAuthUI() {
+            const status = document.getElementById('auth-status');
+            if (token && user.name) {
+                status.innerHTML = `
+                    <span style="color:var(--neon-blue);font-size:0.8rem;display:flex;align-items:center;">${user.name}</span>
+                    <button class="action-btn" onclick="logout()" style="padding:0.3rem 0.8rem;font-size:0.7rem;">Logout</button>
+                `;
+                const shortAddr = user.wallet_address ? user.wallet_address.substring(0, 8) + '...' + user.wallet_address.substring(user.wallet_address.length - 4) : user.phone;
+                document.getElementById('ai-status').textContent = `AI Active • ${shortAddr}`;
+                if (user.wallet_address) {
+                    document.getElementById('wallet-addr-text').textContent = user.wallet_address;
+                    document.getElementById('wallet-address-display').style.display = 'block';
+                }
+                
+                if (user.is_admin) {
+                   document.getElementById('user-nav').style.display = 'none';
+                   document.getElementById('admin-nav').style.display = 'block';
+                   document.getElementById('admin-portal-link').style.display = 'none'; // Hide if already admin
+                   switchPanel('admin');
+                   fetchAdminHistory();
+                } else {
+                   document.getElementById('user-nav').style.display = 'block';
+                   document.getElementById('admin-nav').style.display = 'none';
+                   document.getElementById('admin-portal-link').style.display = 'block';
+                }
+            } else {
+                status.innerHTML = `
+                    <button id="loginBtn" class="action-btn" onclick="document.getElementById('auth-modal').style.display='flex'">Login</button>
+                    <button id="signupBtn" class="action-btn" onclick="showSignup(); document.getElementById('auth-modal').style.display='flex'">Signup</button>
+                `;
+                document.getElementById('ai-status').textContent = 'AI Agent Control Active • --';
+                document.getElementById('wallet-address-display').style.display = 'none';
+                document.getElementById('nav-btn-admin').style.display = 'none';
+            }
+        }
+
+        async function handleLogin() {
+            const id = document.getElementById('login-id').value;
+            const pass = document.getElementById('login-pass').value;
+            if (!id || !pass) return alert('Fill all fields');
+
+            try {
+                const res = await fetch('http://localhost:5000/api/auth/login', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ identifier: id, password: pass })
+                });
+                const data = await res.json();
+                if (data.token) {
+                    token = data.token; user = data.user;
+                    localStorage.setItem('token', token);
+                    localStorage.setItem('user', JSON.stringify(user));
+                    document.getElementById('auth-modal').style.display = 'none';
+                    await updateBalance();
+                    updateAuthUI();
+                    if(user.is_admin) switchPanel('admin');
+                } else alert(data.msg || 'Login failed');
+            } catch (e) { alert('Server error'); }
+        }
+
+        async function handleAdminLogin() {
+            const id = document.getElementById('admin-id').value;
+            const pass = document.getElementById('admin-pass').value;
+            if (!id || !pass) return alert('Fill all fields');
+
+            try {
+                const res = await fetch('http://localhost:5000/api/auth/login', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ identifier: id, password: pass })
+                });
+                const data = await res.json();
+                if (data.token) {
+                    if(!data.user.is_admin) return alert('Access Denied: Not an Admin');
+                    token = data.token; user = data.user;
+                    localStorage.setItem('token', token);
+                    localStorage.setItem('user', JSON.stringify(user));
+                    document.getElementById('auth-modal').style.display = 'none';
+                    updateAuthUI();
+                    switchPanel('admin');
+                    fetchAdminHistory();
+                } else alert(data.msg || 'Admin authentication failed');
+            } catch (e) { alert('Admin server error'); }
+        }
+
+        async function handleSignup() {
+            const name = document.getElementById('name').value;
+            const phone = document.getElementById('phone').value;
+            const email = document.getElementById('email').value;
+            const pass = document.getElementById('pass').value;
+            const confirm = document.getElementById('confirm-pass').value;
+
+            if (pass !== confirm) return alert('Passwords mismatch');
+            if (!name || !phone || !email || !pass) return alert('Fill all fields');
+
+            try {
+                const res = await fetch('http://localhost:5000/api/auth/signup', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, phone, email, password: pass, confirmPassword: confirm })
+                });
+                const data = await res.json();
+                alert(data.msg);
+                if(res.ok) showLogin();
+            } catch (e) { alert('Signup failed'); }
+        }
+
+        function showSignup() { document.getElementById('login-form').style.display = 'none'; document.getElementById('signup-form').style.display = 'block'; document.getElementById('admin-login-form').style.display = 'none'; }
+        function showLogin() { document.getElementById('signup-form').style.display = 'none'; document.getElementById('login-form').style.display = 'block'; document.getElementById('admin-login-form').style.display = 'none'; }
+        function showAdminLogin() { document.getElementById('signup-form').style.display = 'none'; document.getElementById('login-form').style.display = 'none'; document.getElementById('admin-login-form').style.display = 'block'; }
+
+        function logout() {
+            localStorage.removeItem('token'); 
+            localStorage.removeItem('user');
+            token = null; 
+            user = {};
+            document.getElementById('balance').textContent = '0 GX';
+            switchPanel('home');
+            updateAuthUI();
+        }
+
+        async function updateBalance() {
+            if (!token) return;
+            try {
+                const res = await fetch('http://localhost:5000/api/wallet/balance', { headers: { 'Authorization': `Bearer ${token}` } });
+                const data = await res.json();
+                document.getElementById('balance').textContent = (data.balance || 0).toFixed(2) + ' GX';
+                if (data.wallet_address) {
+                    user.wallet_address = data.wallet_address;
+                    localStorage.setItem('user', JSON.stringify(user));
+                    document.getElementById('wallet-addr-text').textContent = data.wallet_address;
+                    document.getElementById('wallet-address-display').style.display = 'block';
+                }
+            } catch (e) { console.log('Balance fetch failed'); }
+        }
+
+        // --- 4. Wallet Features ---
+        function updateGxPreview() {
+            const inr = document.getElementById('inr-input').value;
+            document.getElementById('gx-preview').innerText = inr ? (inr / 100).toFixed(2) + ' GX' : '0 GX';
+        }
+
+        function previewScreenshot(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    document.getElementById('screenshot-img').src = e.target.result;
+                    document.getElementById('screenshot-preview').style.display = 'block';
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        async function handleBuyGx() {
+            if(!token) return document.getElementById('auth-modal').style.display = 'flex';
+            const inrAmount = document.getElementById('inr-input').value;
+            const accountPassword = document.getElementById('account-password').value;
+            const screenshotFile = document.getElementById('screenshot-upload').files[0];
+            if(!inrAmount || inrAmount <= 0) return alert('Enter valid INR amount');
+            if(!accountPassword) return alert('Enter your account password');
+            if(!screenshotFile) return alert('Please upload a payment screenshot');
+            try {
+                const formData = new FormData();
+                formData.append('inrAmount', inrAmount);
+                formData.append('accountPassword', accountPassword);
+                formData.append('screenshot', screenshotFile);
+
+                const res = await fetch('http://localhost:5000/api/wallet/buy', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + token },
+                    body: formData
+                });
+                const data = await res.json();
+                if(res.ok) {
+                    alert('✅ ' + data.msg);
+                    document.getElementById('inr-input').value = '';
+                    document.getElementById('account-password').value = '';
+                    document.getElementById('screenshot-upload').value = '';
+                    document.getElementById('screenshot-preview').style.display = 'none';
+                    updateGxPreview();
+                    fetchHistory();
+                } else alert('❌ ' + (data.msg || 'Conversion failed'));
+            } catch(e) { alert('Conversion failed'); }
+        }
+
+        async function fetchHistory() {
+            const c = document.getElementById('history-container');
+            if(!token) return c.innerHTML = '<p style="color:#ff3366;text-align:center;">Please login to view history.</p>';
+            c.innerHTML = '<p style="text-align:center;">Loading ledger...</p>';
+            try {
+                const res = await fetch('http://localhost:5000/api/wallet/history', { headers: { 'Authorization': 'Bearer ' + token } });
+                const data = await res.json();
+                if(!data || !data.length) return c.innerHTML = '<p style="color:rgba(255,255,255,0.5);text-align:center;">No transactions found on ledger.</p>';
+                
+                c.innerHTML = data.map(tx => {
+                    const isPositive = (tx.to_user_id === user.id && tx.from_user_id !== user.id) || tx.type === 'buy';
+                    const sign = isPositive && tx.status !== 'pending' && tx.status !== 'rejected' ? '+' : (tx.status === 'pending' || tx.status === 'rejected' ? '' : '-');
+                    const typeClass = tx.status === 'pending' ? '' : (isPositive ? 'positive' : 'negative');
+                    const date = new Date(tx.timestamp).toLocaleString();
+                    const statusText = tx.status ? ` | [${tx.status.toUpperCase()}]` : '';
+                    return `<div class="history-item ${typeClass}">
+                        <div>
+                            <div style="font-family:'Orbitron'">${tx.type.toUpperCase()}${statusText}</div>
+                            <div class="date">${date} | Ref: ${tx.tx_hash ? tx.tx_hash.substring(0,12) + '...' : 'N/A'}</div>
+                        </div>
+                        <div class="amt">${sign}${tx.amount} GX</div>
+                    </div>`;
+                }).join('');
+            } catch(e) { c.innerHTML = '<p style="text-align:center;">Failed to load history.</p>'; }
+        }
+
+        function switchAdminTab(tab) {
+            document.querySelectorAll('.admin-tab').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.admin-tab-content').forEach(c => c.style.display = 'none');
+            document.getElementById('admin-tab-' + tab).style.display = 'block';
+            event.currentTarget.classList.add('active');
+            if(tab === 'ledger') fetchAdminHistory();
+            if(tab === 'conversions') fetchConversions();
+        }
+
+        function viewScreenshot(url) {
+            document.getElementById('screenshot-modal-img').src = url;
+            document.getElementById('screenshot-modal').style.display = 'flex';
+        }
+
+        async function fetchAdminHistory() {
+            const c = document.getElementById('admin-history-container');
+            c.innerHTML = '<p style="text-align:center;">Loading Global Ledger...</p>';
+            try {
+                const res = await fetch('http://localhost:5000/api/admin/history', { headers: { 'Authorization': 'Bearer ' + token } });
+                const data = await res.json();
+                if(!res.ok) return c.innerHTML = '<p style="color:#ff3366;text-align:center;">Access Denied.</p>';
+                
+                c.innerHTML = data.map(tx => {
+                    const date = new Date(tx.timestamp).toLocaleString();
+                    const statusColor = tx.status === 'pending' ? 'orange' : tx.status === 'completed' ? '#00ff88' : '#ff3366';
+                    return `<div class="history-item" style="align-items:flex-start;">
+                        <div>
+                            <div style="font-family:'Orbitron'; color:var(--neon-blue); font-size:0.85rem;">${tx.type.toUpperCase()} #${tx.id} <span style="color:${statusColor}">[${(tx.status || 'completed').toUpperCase()}]</span></div>
+                            <div class="date">${date} | ${tx.user_name || 'User'} (${tx.user_phone || '?'})</div>
+                            <div style="font-size:0.7rem; color:rgba(255,255,255,0.5); margin-top:2px;">Ref: ${tx.tx_hash || 'N/A'}</div>
+                        </div>
+                        <div style="color:#fff; text-align:right;">
+                            <div style="font-size:1.1rem; font-weight:bold;">${tx.amount} GX</div>
+                        </div>
+                    </div>`;
+                }).join('') || '<p style="text-align:center;color:rgba(255,255,255,0.5);">No transactions found.</p>';
+            } catch(e) { c.innerHTML = '<p style="text-align:center;">Access Denied.</p>'; }
+        }
+
+        async function fetchConversions() {
+            const c = document.getElementById('admin-conversions-container');
+            c.innerHTML = '<p style="text-align:center;">Loading conversion requests...</p>';
+            try {
+                const res = await fetch('http://localhost:5000/api/admin/conversions', { headers: { 'Authorization': 'Bearer ' + token } });
+                const data = await res.json();
+                if(!res.ok) return c.innerHTML = '<p style="color:#ff3366;text-align:center;">Access Denied.</p>';
+                
+                c.innerHTML = data.map(tx => {
+                    const date = new Date(tx.timestamp).toLocaleString();
+                    const statusColor = tx.status === 'pending' ? 'orange' : tx.status === 'completed' ? '#00ff88' : '#ff3366';
+                    const screenshotBtn = tx.screenshot ? `<button onclick="viewScreenshot('http://localhost:5000${tx.screenshot}')" style="background:rgba(0,243,255,0.15);border:1px solid rgba(0,243,255,0.3);color:var(--neon-blue);padding:4px 10px;border-radius:6px;cursor:pointer;font-size:0.75rem;font-weight:bold;margin-top:5px;">📸 View Screenshot</button>` : '<span style="color:rgba(255,255,255,0.3);font-size:0.7rem;">No screenshot</span>';
+                    const actionBtns = tx.status === 'pending' ? `<div style="display:flex;gap:5px;margin-top:6px;"><button onclick="approveTx(${tx.id})" style="background:#00ff88;color:black;border:none;padding:6px 14px;border-radius:8px;cursor:pointer;font-weight:bold;font-size:0.8rem;">✓ Approve</button><button onclick="rejectTx(${tx.id})" style="background:#ff3366;color:white;border:none;padding:6px 14px;border-radius:8px;cursor:pointer;font-weight:bold;font-size:0.8rem;">✗ Reject</button></div>` : '';
+                    const inrAmount = tx.amount * 100;
+
+                    return `<div class="history-item" style="align-items:flex-start; padding:14px 0; flex-wrap:wrap;">
+                        <div style="flex:1;min-width:200px;">
+                            <div style="font-family:'Orbitron'; color:var(--neon-blue); font-size:0.85rem;">CONVERSION #${tx.id} <span style="color:${statusColor};">[${tx.status.toUpperCase()}]</span></div>
+                            <div style="color:rgba(255,255,255,0.8); font-size:0.85rem; margin-top:4px;">👤 ${tx.user_name || 'Unknown'} — ${tx.user_phone || '?'}</div>
+                            <div class="date">${date}</div>
+                            <div style="font-size:0.8rem; color:rgba(255,255,255,0.7); margin-top:4px;">₹${inrAmount} INR → <span style="color:var(--neon-blue);font-weight:bold;">${tx.amount} GX</span></div>
+                            <div style="font-size:0.7rem; color:rgba(255,255,255,0.5); margin-top:2px;">App: ${tx.tx_hash ? tx.tx_hash.split('_')[0] : 'N/A'}</div>
+                            <div style="margin-top:6px;">${screenshotBtn}</div>
+                            ${actionBtns}
+                        </div>
+                    </div>`;
+                }).join('') || '<p style="text-align:center;color:rgba(255,255,255,0.5);">No conversion requests found.</p>';
+            } catch(e) { c.innerHTML = '<p style="text-align:center;">Failed to load conversions.</p>'; }
+        }
+
+        async function approveTx(id) {
+            if(!confirm('Approve this request and grant GX?')) return;
+            try {
+                const res = await fetch(`http://localhost:5000/api/admin/approve/${id}`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } });
+                const data = await res.json();
+                alert(data.msg);
+                fetchAdminHistory();
+            } catch(e) { alert('Error approving'); }
+        }
+
+        async function rejectTx(id) {
+            if(!confirm('Reject this request?')) return;
+            try {
+                const res = await fetch(`http://localhost:5000/api/admin/reject/${id}`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } });
+                const data = await res.json();
+                alert(data.msg);
+                fetchAdminHistory();
+            } catch(e) { alert('Error rejecting'); }
+        }
+
+        function submitContact() {
+            const name = document.getElementById('contact-name').value;
+            const msg = document.getElementById('contact-msg').value;
+            if(!name || !msg) return alert('Please fill in your name and message.');
+            alert("Transmission sent to GENX HQ! We will route " + name + "'s message.");
+            document.getElementById('contact-msg').value = '';
+        }
+
+        // --- 5. Transfer Modal ---
+        function openTransferModal() {
+            if(!token) return document.getElementById('auth-modal').style.display = 'flex';
+            document.getElementById('transfer-overlay').style.display = 'flex';
+            document.getElementById('payment-input-mode').style.display = 'block';
+            document.getElementById('payment-success-mode').style.display = 'none';
+            document.getElementById('pay-phone-input').value = '';
+            document.getElementById('pay-amount').value = '';
+            document.getElementById('pay-to-name').innerText = '...';
+            document.getElementById('pay-avatar').innerText = 'G';
+        }
+        function closeTransferModal() { document.getElementById('transfer-overlay').style.display = 'none'; }
+        
+        async function executeTransfer() {
+            const toPhone = document.getElementById('pay-phone-input').value;
+            const amount = document.getElementById('pay-amount').value;
+            if(!toPhone || !amount || amount <= 0) return alert('Invalid transfer details');
+            
+            try {
+                const res = await fetch('http://localhost:5000/api/wallet/transfer', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                    body: JSON.stringify({ toPhone, amount: parseFloat(amount) })
+                });
+                const data = await res.json();
+                if(data.msg === 'Transfer success') {
+                    document.getElementById('payment-input-mode').style.display = 'none';
+                    document.getElementById('payment-success-mode').style.display = 'block';
+                    updateBalance();
+                } else alert('❌ ' + (data.msg || 'Transfer failed'));
+            } catch(e) { alert('Transfer failed. Check backend status.'); }
+        }
+
+        // --- Copy Wallet Address ---
+        function copyWalletAddress() {
+            const addr = user.wallet_address || document.getElementById('wallet-addr-text').textContent;
+            if (!addr || addr === '--') return;
+            navigator.clipboard.writeText(addr).then(() => {
+                const btn = event.target;
+                btn.textContent = 'COPIED!';
+                btn.style.background = 'rgba(0,255,136,0.2)';
+                btn.style.borderColor = '#00ff88';
+                btn.style.color = '#00ff88';
+                setTimeout(() => { btn.textContent = 'COPY'; btn.style.background = 'rgba(0,243,255,0.15)'; btn.style.borderColor = 'rgba(0,243,255,0.3)'; btn.style.color = 'var(--neon-blue)'; }, 2000);
+            });
+        }
+
+        // --- 6. AI Chat ---
+        async function sendMessage() {
+            const input = document.getElementById('userInput');
+            const val = input.value.trim();
+            if (!val) return;
+            input.value = '';
+            addMessage(val, 'user');
+
+            if (!token) return addMessage('🔐 Login to chat with GENX AI', 'system');
+
+            try {
+                const res = await fetch('http://localhost:5000/api/ai/chat', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({ message: val })
+                });
+                const data = await res.json();
+                addMessage(data.response, 'system');
+            } catch (e) { addMessage('🤖 AI service busy. Try again or check backend.', 'system'); }
+        }
+
+        function addMessage(text, type) {
+            const msgBox = document.createElement('div');
+            msgBox.className = `chat-bubble ${type}`;
+            msgBox.innerText = text;
+            const messagesContainer = document.getElementById('chat-messages');
+            messagesContainer.insertBefore(msgBox, messagesContainer.firstChild);
+            messagesContainer.scrollTop = 0;
+            if (messagesContainer.children.length > 10) messagesContainer.removeChild(messagesContainer.lastChild);
+        }
+
+        // --- 7. Intro & 3D Initialization ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000000, 0.0015);
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 30;
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container.appendChild(renderer.domElement);
+
+        const coinMesh = new THREE.Mesh(
+            new THREE.TorusKnotGeometry(10, 3, 100, 16), 
+            new THREE.MeshBasicMaterial({ color: 0x00f3ff, wireframe: true, transparent: true, opacity: 0.3 })
+        );
+        scene.add(coinMesh);
+
+        const coreMesh = new THREE.Mesh(
+            new THREE.IcosahedronGeometry(3, 0), 
+            new THREE.MeshStandardMaterial({ color: 0xbc13fe, emissive: 0x220033, roughness: 0.1, metalness: 0.8 })
+        );
+        coinMesh.add(coreMesh);
+
+        const posArray = new Float32Array(2000 * 3);
+        for (let i = 0; i < 6000; i++) posArray[i] = (Math.random() - 0.5) * 150;
+        const particlesGeometry = new THREE.BufferGeometry();
+        particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const particlesMesh = new THREE.Points(particlesGeometry, new THREE.PointsMaterial({ size: 0.15, color: 0xffffff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending }));
+        scene.add(particlesMesh);
+
+        scene.add(new THREE.AmbientLight(0x404040));
+        const pointLight = new THREE.PointLight(0x00f3ff, 2, 100); pointLight.position.set(10, 10, 10); scene.add(pointLight);
+        const purpleLight = new THREE.PointLight(0xbc13fe, 2, 100); purpleLight.position.set(-10, -10, 10); scene.add(purpleLight);
+
+        let isIntroFinished = false;
+        const t1 = document.getElementById('text1'), t2 = document.getElementById('text2'), t3 = document.getElementById('text3'), overlay = document.getElementById('intro-overlay'), dashboard = document.getElementById('dashboard');
+
+        function runIntroSequence() {
+            let startTime = Date.now();
+            const updateIntro = () => {
+                const elapsed = Date.now() - startTime;
+                if (elapsed > 1000 && t1.style.opacity !== '1') { t1.style.opacity = 1; t1.style.transform = "translateY(0)"; }
+                if (elapsed > 3000 && t1.style.opacity === '1' && t2.style.opacity !== '1') { t1.style.opacity = 0; t2.style.opacity = 1; t2.style.transform = "translateY(0)"; }
+                if (elapsed > 5000 && t2.style.opacity === '1' && t3.style.opacity !== '1') { t2.style.opacity = 0; t3.style.opacity = 1; t3.style.transform = "translateY(0)"; }
+                if (elapsed > 7000 && !isIntroFinished) finishIntro();
+                else requestAnimationFrame(updateIntro);
+            }
+            requestAnimationFrame(updateIntro);
+        }
+
+        function finishIntro() {
+            isIntroFinished = true;
+            overlay.style.opacity = 0;
+            overlay.style.visibility = 'hidden';
+            setTimeout(() => {
+                dashboard.style.opacity = 1;
+                dashboard.style.visibility = 'visible';
+                camera.position.z = 50; camera.position.y = 10;
+                initApp();
+            }, 1000);
+        }
+        runIntroSequence();
+
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+            coinMesh.rotation.x = t * 0.2; coinMesh.rotation.y = t * 0.3;
+            const s = 1 + Math.sin(t * 2) * 0.1; coreMesh.scale.set(s,s,s);
+            particlesMesh.rotation.y = t * 0.05; particlesMesh.rotation.x = t * 0.01;
+            camera.position.x += Math.cos(t * 0.2) * 0.02; camera.position.y += Math.sin(t * 0.3) * 0.02;
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
